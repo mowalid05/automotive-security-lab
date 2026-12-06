@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Captures / logs (may contain real signal data — keep out of git)
+*.log
+*.candump
+*.cap
+captures/
+*.sub
+
+# Build artifacts
+build/
+.pio/
+.vscode/
+*.bin
+*.elf
+
+# OS
+.DS_Store
+Thumbs.db
+plc-fim-watchdog/
