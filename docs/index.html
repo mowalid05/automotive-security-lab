@@ -45,7 +45,16 @@
   </div>
 
   <div class="card">
-    <h2>2 · Full Access Auditor</h2>
+    <h2>2 · NRF24 2.4 GHz scan</h2>
+    <p>Checks the NRF24 is wired right, then scans 2.4 GHz (nearby WiFi/Bluetooth shows as bars).</p>
+    <esp-web-install-button manifest="./manifest_nrf.json">
+      <button class="btn" slot="activate">Connect &amp; flash NRF24 scan</button>
+      <span slot="unsupported">Your browser can’t flash — use Chrome or Edge on a computer.</span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="card">
+    <h2>3 · Full Access Auditor</h2>
     <p>Flash this once the display and all modules are wired.</p>
     <esp-web-install-button manifest="./manifest_auditor.json">
       <button class="btn" slot="activate">Connect &amp; flash Auditor</button>

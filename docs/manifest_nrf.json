@@ -1,0 +1,13 @@
+{
+  "name": "NRF24 2.4 GHz scan",
+  "version": "0.1",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        { "path": "fw/nrf24_scan_test.bin", "offset": 0 }
+      ]
+    }
+  ]
+}
