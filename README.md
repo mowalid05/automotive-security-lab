@@ -57,7 +57,11 @@ Target board: **ESP32 DEVKIT v1 (30-pin)** plus a 2.8" SPI TFT touch display and
 map, and a pre-power safety checklist — is in **[`docs/wiring_guide.html`](docs/wiring_guide.html)**
 (open it in a browser).
 
-Build / flash with [PlatformIO](https://platformio.org/):
+**No-install flashing:** open **<https://mowalid05.github.io/automotive-security-lab/>** in Chrome or
+Edge, plug in the ESP32, and click a button — it flashes over USB with nothing to install. Full steps
+(and how to flash from your own computer) are in [`docs/FLASHING.md`](docs/FLASHING.md).
+
+Or build / flash with [PlatformIO](https://platformio.org/):
 
 ```bash
 cd firmware/access_auditor

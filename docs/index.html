@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access Auditor — Web Flasher</title>
+<style>
+  :root{color-scheme:light dark}
+  body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:#0f1115;color:#e7e9ee;padding:24px;max-width:720px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:#9aa3b2;margin:0 0 24px}
+  .card{background:#171a21;border:1px solid #262b36;border-radius:14px;padding:20px;margin:16px 0}
+  .card h2{font-size:18px;margin:0 0 6px}
+  .card p{color:#b9c0cc;margin:0 0 16px;font-size:14px}
+  esp-web-install-button{--esp-tools-button-color:#fff;--esp-tools-button-text-color:#0f1115}
+  .btn{display:inline-block;background:#3b82f6;color:#fff;border:0;border-radius:10px;
+    padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none}
+  .steps{background:#12151b;border:1px solid #262b36;border-radius:12px;padding:16px 16px 16px 34px;margin:0}
+  .steps li{margin:6px 0;color:#cdd3dd;font-size:14px}
+  .warn{background:#2a1416;border:1px solid #4a2023;border-radius:12px;padding:14px 16px;font-size:14px;color:#f3c6c6}
+  .warn b{color:#ff8a8a}
+  code{background:#0f1115;border:1px solid #262b36;border-radius:5px;padding:1px 6px;font-size:13px}
+  a{color:#7fb0ff}
+  .note{color:#9aa3b2;font-size:13px}
+</style>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+  <h1>Access Auditor — web flasher</h1>
+  <p class="sub">Flash the ESP32 from any computer with a USB cable. No installs.</p>
+
+  <div class="warn">
+    Use <b>Google Chrome</b> or <b>Microsoft Edge</b> on a laptop/desktop. Firefox, Safari and phones
+    can’t flash over USB. Close Arduino IDE and any serial monitor before flashing.
+  </div>
+
+  <div class="card">
+    <h2>1 · CC1101 433 MHz test</h2>
+    <p>Flash this first — it checks a single CC1101 is wired right and prints the result.</p>
+    <esp-web-install-button manifest="./manifest_cc1101.json">
+      <button class="btn" slot="activate">Connect &amp; flash CC1101 test</button>
+      <span slot="unsupported">Your browser can’t flash — use Chrome or Edge on a computer.</span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="card">
+    <h2>2 · Full Access Auditor</h2>
+    <p>Flash this once the display and all modules are wired.</p>
+    <esp-web-install-button manifest="./manifest_auditor.json">
+      <button class="btn" slot="activate">Connect &amp; flash Auditor</button>
+      <span slot="unsupported">Your browser can’t flash — use Chrome or Edge on a computer.</span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="card">
+    <h2>How to flash</h2>
+    <ol class="steps">
+      <li>Plug the ESP32 into the computer with a USB cable.</li>
+      <li>Click a flash button above.</li>
+      <li>In the popup, pick the port (e.g. <code>CP2102</code> / <code>CH340</code> / <code>USB-SERIAL</code>) and click <b>Connect</b>.</li>
+      <li>Click <b>Install</b> and wait. If it won’t connect, hold the <b>BOOT</b> button on the ESP32, click Connect, then release.</li>
+      <li>When it’s done, the same popup has a <b>Logs &amp; Console</b> view — open it to read the test output.</li>
+    </ol>
+    <p class="note" style="margin-top:12px">CC1101 test passes when you see <code>VERSION = 0x14</code>. Then press a 433&nbsp;MHz remote near the antenna — the RSSI number should jump.</p>
+  </div>
+
+  <p class="note">Wiring help: <a href="./wiring_guide.html">open the wiring &amp; safety guide</a>.
+  Only test devices you own or are authorised to test.</p>
+</body>
+</html>
