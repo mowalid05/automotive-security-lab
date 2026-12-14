@@ -1,0 +1,13 @@
+{
+  "name": "Dual CC1101 test",
+  "version": "0.1",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        { "path": "fw/dual_cc1101_test.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

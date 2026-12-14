@@ -54,7 +54,16 @@
   </div>
 
   <div class="card">
-    <h2>3 · Full Access Auditor</h2>
+    <h2>3 · Dual CC1101 test</h2>
+    <p>Checks TWO CC1101s on the shared bus (CSN on D27 and D26) and shows each radio's signal.</p>
+    <esp-web-install-button manifest="./manifest_dual_cc1101.json">
+      <button class="btn" slot="activate">Connect &amp; flash Dual CC1101</button>
+      <span slot="unsupported">Your browser can’t flash — use Chrome or Edge on a computer.</span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="card">
+    <h2>4 · Full Access Auditor</h2>
     <p>Flash this once the display and all modules are wired.</p>
     <esp-web-install-button manifest="./manifest_auditor.json">
       <button class="btn" slot="activate">Connect &amp; flash Auditor</button>
