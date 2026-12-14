@@ -3,11 +3,11 @@
  *
  * What it does:
  *   1. Reads the CC1101's ID registers and tells you if the wiring is good.
- *   2. Listens at 433.92 MHz and prints the signal strength (RSSI). Press a
- *      433 MHz remote near the antenna and the number should jump up.
+ *   2. Measures the ambient 433 MHz noise floor at startup, then listens and only
+ *      reports a REAL remote press: a burst clearly above the noise. Each press is
+ *      reported once, with its strongest reading, instead of flickering on noise.
  *
- * No libraries needed. Open in Arduino IDE, pick your ESP32 board + port, Upload,
- * then open Serial Monitor at 115200 baud.
+ * No libraries needed. Flash it, open the serial monitor at 115200 baud.
  *
  * Wiring (CC1101 -> ESP32 DEVKIT v1):
  *   VCC->3V3  GND->GND  SCK->D14  MOSI->D13  MISO->VN(39)  CSN->D27  GDO0->D25
@@ -24,7 +24,7 @@ static const uint8_t READ = 0x80, BURST = 0x40;
 static const uint8_t FREQ2 = 0x0D, FREQ1 = 0x0E, FREQ0 = 0x0F, PATABLE = 0x3E;
 static const uint8_t PARTNUM = 0x30, VERSION = 0x31, RSSI = 0x34, MARCSTATE = 0x35;
 
-// OOK, asynchronous RX, wide bandwidth (same preset the auditor uses)
+// OOK, asynchronous RX, wide bandwidth
 static const uint8_t CFG[][2] = {
   {0x02, 0x0D}, {0x03, 0x47}, {0x08, 0x32}, {0x0B, 0x06}, {0x10, 0x17}, {0x11, 0x32},
   {0x12, 0x30}, {0x15, 0x47}, {0x18, 0x18}, {0x19, 0x18}, {0x1B, 0x07}, {0x1D, 0x91},
@@ -32,15 +32,22 @@ static const uint8_t CFG[][2] = {
   {0x29, 0x59}, {0x2C, 0x81}, {0x2D, 0x35}, {0x2E, 0x09},
 };
 
+// --- detector tuning ---
+static const int   CAL_SAMPLES = 200;   // ~1 s of noise sampling at startup
+static const int   MARGIN_DB   = 14;    // a press must beat the noise floor by this much
+static const int   WIN         = 40;    // rolling peak window (~200 ms at 5 ms/sample)
+static const int   CLEAR_MS    = 300;   // silence this long ends a press
+static const int   HYST_DB     = 6;     // drop below (threshold - this) counts as silence
+
 static SPISettings spiCfg(4000000, MSBFIRST, SPI_MODE0);
 
 static void sel()   { SPI.beginTransaction(spiCfg); digitalWrite(PIN_CS, LOW);  while (digitalRead(PIN_MISO)); }
 static void unsel() { digitalWrite(PIN_CS, HIGH); SPI.endTransaction(); }
 
-static void strobe(uint8_t s)            { sel(); SPI.transfer(s); unsel(); }
-static void wr(uint8_t a, uint8_t v)     { sel(); SPI.transfer(a); SPI.transfer(v); unsel(); }
-static uint8_t rd(uint8_t a)             { sel(); SPI.transfer(a | READ); uint8_t v = SPI.transfer(0); unsel(); return v; }
-static uint8_t rdStatus(uint8_t a)       { sel(); SPI.transfer(a | READ | BURST); uint8_t v = SPI.transfer(0); unsel(); return v; }
+static void strobe(uint8_t s)        { sel(); SPI.transfer(s); unsel(); }
+static void wr(uint8_t a, uint8_t v) { sel(); SPI.transfer(a); SPI.transfer(v); unsel(); }
+static uint8_t rd(uint8_t a)         { sel(); SPI.transfer(a | READ); uint8_t v = SPI.transfer(0); unsel(); return v; }
+static uint8_t rdStatus(uint8_t a)   { sel(); SPI.transfer(a | READ | BURST); uint8_t v = SPI.transfer(0); unsel(); return v; }
 
 static void reset() {
   digitalWrite(PIN_CS, HIGH); delayMicroseconds(5);
@@ -51,7 +58,7 @@ static void reset() {
 }
 
 static void setFreq433() {
-  uint32_t f = (uint32_t)(433.92 * 1e6 * 65536.0 / 26e6 + 0.5);  // FREQ word for 26 MHz xtal
+  uint32_t f = (uint32_t)(433.92 * 1e6 * 65536.0 / 26e6 + 0.5);
   strobe(SIDLE);
   wr(FREQ2, (f >> 16) & 0xFF);
   wr(FREQ1, (f >> 8) & 0xFF);
@@ -63,6 +70,14 @@ static int rssiDbm() {
   int v = raw >= 128 ? ((int)raw - 256) / 2 : raw / 2;
   return v - 74;
 }
+
+static int gThreshold = -55;
+static int gFloor     = -70;
+static int winBuf[WIN];
+static int winIdx = 0;
+
+static void pushSample(int r) { winBuf[winIdx] = r; winIdx = (winIdx + 1) % WIN; }
+static int  windowPeak()      { int m = -200; for (int i = 0; i < WIN; i++) if (winBuf[i] > m) m = winBuf[i]; return m; }
 
 void setup() {
   Serial.begin(115200);
@@ -90,15 +105,46 @@ void setup() {
   setFreq433();
   strobe(SIDLE);
   strobe(SRX);
-  Serial.println(">> Listening at 433.92 MHz. Press a 433 remote near the antenna; RSSI should jump.");
+
+  for (int i = 0; i < WIN; i++) winBuf[i] = -200;
+
+  // Learn the room's noise floor (keep remotes quiet for ~1 second).
+  Serial.println(">> Measuring noise floor for 1 s - don't press anything yet...");
+  long sum = 0;
+  for (int i = 0; i < CAL_SAMPLES; i++) { sum += rssiDbm(); delay(5); }
+  gFloor = (int)(sum / CAL_SAMPLES);
+  gThreshold = gFloor + MARGIN_DB;
+  if (gThreshold < -70) gThreshold = -70;   // sanity clamp
+  Serial.printf(">> Noise floor ~%d dBm. A press must beat %d dBm to count.\n", gFloor, gThreshold);
+  Serial.println(">> Ready. Press a 433 MHz remote near the antenna.");
 }
 
 void loop() {
-  if (rdStatus(MARCSTATE) == 0) return;  // radio not initialised (no chip)
-  static uint32_t t = 0;
-  if (millis() - t > 400) {
-    t = millis();
-    int r = rssiDbm();
-    Serial.printf("RSSI %d dBm  %s\n", r, r > -70 ? "<-- signal!" : "");
+  if (rdStatus(MARCSTATE) == 0) return;   // radio not initialised (no chip)
+
+  static bool     active    = false;
+  static int      peakSeen  = -200;
+  static uint32_t lastAbove = 0;
+  static uint32_t idleMsg   = 0;
+
+  pushSample(rssiDbm());
+  delay(5);
+
+  int peak = windowPeak();
+  uint32_t now = millis();
+
+  if (peak >= gThreshold) {
+    lastAbove = now;
+    if (!active) { active = true; peakSeen = peak; Serial.printf(">> REMOTE DETECTED   %d dBm\n", peak); }
+    else if (peak > peakSeen) { peakSeen = peak; }
+  } else if (active && peak < (gThreshold - HYST_DB) && (now - lastAbove) > CLEAR_MS) {
+    active = false;
+    Serial.printf("   ... ended (strongest %d dBm)\n", peakSeen);
+    peakSeen = -200;
+  }
+
+  if (!active && (now - idleMsg) > 5000) {
+    idleMsg = now;
+    Serial.printf("listening... quiet (floor ~%d dBm)\n", gFloor);
   }
 }
