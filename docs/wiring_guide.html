@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access Auditor — Wiring & Safety Guide</title>
+<meta name="claude:search" content="A bench wiring and safety guide for an ESP32 DEVKIT v1 (30-pin) security auditor build with a 2.8 inch SPI TFT touch display, SD card, CC1101, NRF24, PN532 NFC, NEO-6M GPS and IR. Shows a wire-color convention, the power chain, a color-coded pin map grouped by bus, CC1101 pin-by-number identification, a pre-power safety checklist, and first-boot steps. Looks like a printable hardware hookup sheet or Fritzing-style connection reference.">
+<style>
+  :root{
+    --bg:#eef1f5; --card:#ffffff; --ink:#161a22; --muted:#5b6472; --line:#dfe3ea;
+    --disp:#2563eb; --radio:#7c3aed; --i2c:#059669; --uart:#d97706; --pwr:#dc2626; --gnd:#475569;
+    --ok:#16a34a; --danger:#dc2626;
+    --w-red:#e24b4a; --w-black:#555555; --w-yellow:#e0a500; --w-blue:#378add;
+    --w-green:#639922; --w-orange:#e07b20; --w-purple:#7f77dd; --w-gray:#9aa0ab; --w-white:#eef1f5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%}
+  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px}
+  header h1{font-size:23px;margin:0 0 4px}
+  header p{margin:0;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;
+    box-shadow:0 1px 2px rgba(20,26,34,.04)}
+  h2{font-size:17px;margin:2px 0 12px;display:flex;align-items:center;gap:8px}
+  h2 .dot{width:12px;height:12px;border-radius:3px;flex:none}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+  td.pin{font-weight:700;white-space:nowrap}
+  .banner{background:#fff5f5;border:1px solid #f3c6c6;border-left:5px solid var(--danger);border-radius:10px;padding:14px 16px}
+  .banner strong{color:var(--danger)}
+  .banner ul{margin:8px 0 0;padding-left:20px}
+  .banner li{margin:4px 0}
+  code{background:#f1f3f7;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:13px}
+  .w{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:middle;border:1px solid rgba(0,0,0,.25)}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+  .mod{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .mod>.h{padding:8px 12px;color:#fff;font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+  .mod>.h small{font-weight:600;opacity:.9}
+  .mod table{font-size:13px}
+  .mod td,.mod th{padding:6px 10px}
+  .note{color:var(--muted);font-size:13px;margin:6px 0 0}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+  .legend span{display:inline-flex;align-items:center}
+  ul.check{list-style:none;padding:0;margin:0}
+  ul.check li{display:flex;gap:10px;align-items:flex-start;padding:9px 6px;border-bottom:1px solid var(--line)}
+  ul.check li:last-child{border-bottom:0}
+  ul.check input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--ok)}
+  ul.check label{cursor:pointer}
+  ul.check .k{font-weight:700}
+  svg{max-width:100%;height:auto;display:block}
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+  .steps li{position:relative;padding:8px 8px 8px 38px;border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:0}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:6px;top:8px;
+    width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
+  @media print{body{background:#fff}.card{box-shadow:none;break-inside:avoid}.banner{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Access Auditor — Wiring &amp; Safety Guide</h1>
+  <p>ESP32 DEVKIT v1 (30-pin) · wire colors &amp; pins match the firmware</p>
+</header>
+
+<div class="card banner">
+  <strong>⚠ Read before you connect power</strong>
+  <ul>
+    <li><strong>Set the MT3609 to 5.0 V with a multimeter BEFORE wiring it to the ESP32.</strong> These boost modules ship set much higher and will destroy the board.</li>
+    <li><strong>CC1101, NRF24 and PN532 are 3.3 V only.</strong> Their VCC goes to the ESP32 <code>3V3</code> pin — never 5 V.</li>
+    <li><strong>Never power from USB and the battery at the same time.</strong> Switch the battery off whenever USB is plugged in.</li>
+    <li>Use a <strong>protected TP4056</strong>. Every module shares one <strong>common ground</strong>.</li>
+    <li>Double-check <strong>VCC/GND polarity</strong> before the first power-up. One reversed module can burn out instantly.</li>
+    <li>Do the whole thing with <strong>USB unplugged</strong>, then plug in.</li>
+  </ul>
+</div>
+
+<!-- WIRE COLORS -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--ink)"></span>Wire colors — keep it the same everywhere</h2>
+  <p class="note">The colour tells you what a wire <em>does</em>, on every module. Red and black never change. A yellow wire is always a clock, blue is always data-out, and so on. This is what keeps the board readable.</p>
+  <div class="legend" style="margin-top:10px">
+    <span><i class="w" style="background:var(--w-red)"></i>Red = power (3V3 / 5V)</span>
+    <span><i class="w" style="background:var(--w-black)"></i>Black = GND</span>
+    <span><i class="w" style="background:var(--w-yellow)"></i>Yellow = clock (SCK / SCL)</span>
+    <span><i class="w" style="background:var(--w-blue)"></i>Blue = MOSI / SDA</span>
+    <span><i class="w" style="background:var(--w-green)"></i>Green = MISO</span>
+    <span><i class="w" style="background:var(--w-orange)"></i>Orange = chip-select (CS)</span>
+    <span><i class="w" style="background:var(--w-purple)"></i>Purple = data / interrupt</span>
+    <span><i class="w" style="background:var(--w-gray)"></i>Gray/white = other control</span>
+  </div>
+</div>
+
+<!-- POWER CHAIN -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--pwr)"></span>Power chain</h2>
+  <svg viewBox="0 0 900 190" role="img" aria-label="Power flows from the lithium battery through the TP4056 charger, the on-off switch and the MT3609 boost set to 5 volts, into the ESP32 5V pin.">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#475569"/>
+      </marker>
+    </defs>
+    <g font-family="inherit" font-size="13">
+      <rect x="8"  y="60" width="140" height="56" rx="9" fill="#fff" stroke="#dc2626" stroke-width="1.5"/>
+      <text x="78" y="84" text-anchor="middle" font-weight="700">LiPo 3.7 V</text>
+      <text x="78" y="102" text-anchor="middle" fill="#5b6472">lithium cell</text>
+      <rect x="186" y="60" width="150" height="56" rx="9" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+      <text x="261" y="84" text-anchor="middle" font-weight="700">TP4056</text>
+      <text x="261" y="102" text-anchor="middle" fill="#5b6472">charge + protect</text>
+      <rect x="374" y="60" width="120" height="56" rx="9" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+      <text x="434" y="84" text-anchor="middle" font-weight="700">ON / OFF</text>
+      <text x="434" y="102" text-anchor="middle" fill="#5b6472">switch</text>
+      <rect x="532" y="52" width="160" height="72" rx="9" fill="#fff5f5" stroke="#dc2626" stroke-width="2"/>
+      <text x="612" y="78" text-anchor="middle" font-weight="700">MT3609 boost</text>
+      <text x="612" y="96" text-anchor="middle" fill="#dc2626" font-weight="700">set to 5.0 V first!</text>
+      <text x="612" y="112" text-anchor="middle" fill="#5b6472">measure before wiring</text>
+      <rect x="730" y="60" width="160" height="56" rx="9" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="810" y="84" text-anchor="middle" font-weight="700">ESP32</text>
+      <text x="810" y="102" text-anchor="middle" fill="#5b6472">5V / VIN pin</text>
+      <g stroke="#475569" stroke-width="1.6" fill="none">
+        <path d="M148 88 H186" marker-end="url(#ar)"/>
+        <path d="M336 88 H374" marker-end="url(#ar)"/>
+        <path d="M494 88 H532" marker-end="url(#ar)"/>
+        <path d="M692 88 H730" marker-end="url(#ar)"/>
+      </g>
+      <text x="810" y="150" text-anchor="middle" fill="#b45309" font-size="12">USB also powers the ESP32 —</text>
+      <text x="810" y="166" text-anchor="middle" fill="#b45309" font-size="12">never both at once</text>
+      <text x="261" y="150" text-anchor="middle" fill="#5b6472" font-size="12">the ESP32 3V3 pin feeds every</text>
+      <text x="261" y="166" text-anchor="middle" fill="#5b6472" font-size="12">3.3 V module (radios, PN532)</text>
+    </g>
+  </svg>
+</div>
+
+<!-- CC1101 PIN ID -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--radio)"></span>Finding the CC1101 pins</h2>
+  <p class="note">The CC1101 has a 2×4 header with numbers 1–8 printed on the board. With the antenna pointing down the numbers read: top row <code>7 5 3 1</code>, bottom row <code>8 6 4 2</code>. Match by number:</p>
+  <table style="margin-top:8px">
+    <tr><th>Pin #</th><th>Wire</th><th>Function</th><th>ESP32</th></tr>
+    <tr><td class="pin">1</td><td><i class="w" style="background:var(--w-black)"></i>black</td><td>GND</td><td class="pin">GND</td></tr>
+    <tr><td class="pin">2</td><td><i class="w" style="background:var(--w-red)"></i>red</td><td>VCC (3.3 V)</td><td class="pin">3V3</td></tr>
+    <tr><td class="pin">3</td><td><i class="w" style="background:var(--w-purple)"></i>purple</td><td>GDO0</td><td class="pin">D25</td></tr>
+    <tr><td class="pin">4</td><td><i class="w" style="background:var(--w-orange)"></i>orange</td><td>CSN</td><td class="pin">D27</td></tr>
+    <tr><td class="pin">5</td><td><i class="w" style="background:var(--w-yellow)"></i>yellow</td><td>SCK</td><td class="pin">D14</td></tr>
+    <tr><td class="pin">6</td><td><i class="w" style="background:var(--w-blue)"></i>blue</td><td>MOSI</td><td class="pin">D13</td></tr>
+    <tr><td class="pin">7</td><td><i class="w" style="background:var(--w-green)"></i>green</td><td>MISO</td><td class="pin">VN (GPIO39)</td></tr>
+    <tr><td class="pin">8</td><td>—</td><td>GDO2</td><td class="pin">not used</td></tr>
+  </table>
+  <p class="note">If the self-test reads no VERSION, swap <strong>MOSI (6)</strong> and <strong>MISO (7)</strong> — the usual cause.</p>
+</div>
+
+<!-- WIRING BY MODULE -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--ink)"></span>All modules — module pin → ESP32 pin</h2>
+  <p class="note">On the 30-pin board, pins are printed as <code>D18</code>, <code>D23</code> etc.; the two input-only pins are <code>VP</code> (GPIO36) and <code>VN</code> (GPIO39). Two SPI buses on purpose: display + SD on one, the radios on another.</p>
+
+  <div class="grid" style="margin-top:14px">
+
+    <div class="mod">
+      <div class="h" style="background:var(--disp)">2.8" TFT + touch <small>SPI A</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC / LED</td><td class="pin">3V3</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-yellow)"></i></td><td>SCK</td><td class="pin">D18</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>SDI / MOSI</td><td class="pin">D23</td></tr>
+        <tr><td><i class="w" style="background:var(--w-green)"></i></td><td>SDO / MISO</td><td class="pin">D19</td></tr>
+        <tr><td><i class="w" style="background:var(--w-orange)"></i></td><td>CS</td><td class="pin">D15</td></tr>
+        <tr><td><i class="w" style="background:var(--w-purple)"></i></td><td>DC / RS</td><td class="pin">D2</td></tr>
+        <tr><td><i class="w" style="background:var(--w-gray)"></i></td><td>RST</td><td class="pin">D4</td></tr>
+        <tr><td><i class="w" style="background:var(--w-orange)"></i></td><td>T_CS (touch)</td><td class="pin">D33</td></tr>
+        <tr><td>—</td><td>T_CLK / DIN / DO</td><td class="pin">same 18 / 23 / 19</td></tr>
+      </table>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--disp)">SD card <small>SPI A</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC</td><td class="pin">5V (VIN)</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-yellow)"></i></td><td>SCK</td><td class="pin">D18</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>MOSI</td><td class="pin">D23</td></tr>
+        <tr><td><i class="w" style="background:var(--w-green)"></i></td><td>MISO</td><td class="pin">D19</td></tr>
+        <tr><td><i class="w" style="background:var(--w-orange)"></i></td><td>CS</td><td class="pin">D5</td></tr>
+      </table>
+      <p class="note" style="padding:0 10px 10px">Best: use the SD slot on the back of the TFT board if it has one (3V3).</p>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--radio)">CC1101 <small>SPI B</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module (pin)</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC (2)</td><td class="pin">3V3</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND (1)</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-yellow)"></i></td><td>SCK (5)</td><td class="pin">D14</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>MOSI (6)</td><td class="pin">D13</td></tr>
+        <tr><td><i class="w" style="background:var(--w-green)"></i></td><td>MISO (7)</td><td class="pin">VN (39)</td></tr>
+        <tr><td><i class="w" style="background:var(--w-orange)"></i></td><td>CSN (4)</td><td class="pin">D27</td></tr>
+        <tr><td><i class="w" style="background:var(--w-purple)"></i></td><td>GDO0 (3)</td><td class="pin">D25</td></tr>
+      </table>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--radio)">NRF24L01 <small>SPI B</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC</td><td class="pin">3V3</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-yellow)"></i></td><td>SCK</td><td class="pin">D14</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>MOSI</td><td class="pin">D13</td></tr>
+        <tr><td><i class="w" style="background:var(--w-green)"></i></td><td>MISO</td><td class="pin">VN (39)</td></tr>
+        <tr><td><i class="w" style="background:var(--w-orange)"></i></td><td>CSN</td><td class="pin">D26</td></tr>
+        <tr><td><i class="w" style="background:var(--w-purple)"></i></td><td>CE</td><td class="pin">D12</td></tr>
+      </table>
+      <p class="note" style="padding:0 10px 10px"><strong>10 µF cap across VCC–GND.</strong> 3.3 V only.</p>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--i2c)">PN532 NFC <small>I²C</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC</td><td class="pin">3V3</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>SDA</td><td class="pin">D21</td></tr>
+        <tr><td><i class="w" style="background:var(--w-yellow)"></i></td><td>SCL</td><td class="pin">D22</td></tr>
+      </table>
+      <p class="note" style="padding:0 10px 10px">Set its DIP switches to <strong>I²C</strong>.</p>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--uart)">NEO-6M GPS <small>UART</small></div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC</td><td class="pin">5V (VIN)</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-green)"></i></td><td>TX</td><td class="pin">D16</td></tr>
+        <tr><td><i class="w" style="background:var(--w-blue)"></i></td><td>RX</td><td class="pin">D17</td></tr>
+      </table>
+      <p class="note" style="padding:0 10px 10px"><strong>Crossed:</strong> GPS TX → ESP RX (D16), GPS RX → ESP TX (D17).</p>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--radio)">IR receiver</div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-red)"></i></td><td>VCC</td><td class="pin">3V3</td></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>GND</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-purple)"></i></td><td>OUT</td><td class="pin">D35 (in)</td></tr>
+      </table>
+    </div>
+
+    <div class="mod">
+      <div class="h" style="background:var(--radio)">IR transmitter</div>
+      <table>
+        <tr><th>Wire</th><th>Module</th><th>ESP32</th></tr>
+        <tr><td><i class="w" style="background:var(--w-black)"></i></td><td>−</td><td class="pin">GND</td></tr>
+        <tr><td><i class="w" style="background:var(--w-purple)"></i></td><td>+ (signal)</td><td class="pin">D32</td></tr>
+      </table>
+      <p class="note" style="padding:0 10px 10px">Drive the LED through a transistor + ~100 Ω.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- SAFETY CHECKLIST -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--danger)"></span>Pre-power checklist</h2>
+  <p class="note">Tick these before the first power-up. Saved in this browser.</p>
+  <ul class="check" id="chk">
+    <li><input type="checkbox" id="c1"><label for="c1"><span class="k">MT3609 output measures 5.0 V</span> with nothing else connected to it yet.</label></li>
+    <li><input type="checkbox" id="c2"><label for="c2"><span class="k">All grounds are common</span> — ESP32, every module, TP4056, MT3609 share one GND.</label></li>
+    <li><input type="checkbox" id="c3"><label for="c3"><span class="k">CC1101, NRF24, PN532 VCC go to 3V3</span>, not 5 V.</label></li>
+    <li><input type="checkbox" id="c4"><label for="c4"><span class="k">No VCC↔GND short</span> on any module (continuity test, power off).</label></li>
+    <li><input type="checkbox" id="c5"><label for="c5"><span class="k">GPS TX/RX are crossed</span> (GPS TX → D16, GPS RX → D17).</label></li>
+    <li><input type="checkbox" id="c6"><label for="c6"><span class="k">10 µF cap fitted across the NRF24</span> VCC–GND.</label></li>
+    <li><input type="checkbox" id="c7"><label for="c7"><span class="k">Nothing pulls D12 high</span> at boot (no external pull-up on the NRF24 CE line).</label></li>
+    <li><input type="checkbox" id="c8"><label for="c8"><span class="k">Battery OFF while USB is plugged in.</span></label></li>
+    <li><input type="checkbox" id="c9"><label for="c9"><span class="k">PN532 DIP switches set to I²C.</span></label></li>
+  </ul>
+</div>
+
+<!-- FIRST BOOT -->
+<div class="card">
+  <h2><span class="dot" style="background:var(--ok)"></span>First boot — prove the wiring</h2>
+  <ol class="steps">
+    <li>Power from <strong>USB only</strong> (battery off) and flash the firmware.</li>
+    <li>Open the serial monitor at <strong>115200 baud</strong>; each module prints <code>OK</code> or <code>not found</code>.</li>
+    <li>On screen, tap to <strong>calibrate the touch</strong> when the splash says so.</li>
+    <li>Open <strong>Self-test</strong>: every row green; CC1101 shows <strong>VERSION 0x14</strong>.</li>
+    <li>Fix any red row with the hint it prints, then <strong>Retry missing modules</strong> — no reflash.</li>
+    <li>All green → run an <strong>RF audit</strong> or <strong>Card audit</strong>. Only test devices you own or may test.</li>
+  </ol>
+</div>
+
+<p class="foot">Pins match <code>firmware/access_auditor/include/pins.h</code>. Board: ESP32 DEVKIT v1 (30-pin).</p>
+
+</div>
+<script>
+  (function(){
+    try{
+      document.querySelectorAll('#chk input').forEach(function(b){
+        var k='auditor-wire-'+b.id;
+        if(localStorage.getItem(k)==='1') b.checked=true;
+        b.addEventListener('change',function(){try{localStorage.setItem(k,b.checked?'1':'0');}catch(e){}});
+      });
+    }catch(e){}
+  })();
+</script>
+</body>
+</html>

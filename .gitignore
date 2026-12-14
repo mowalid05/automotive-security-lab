@@ -22,4 +22,19 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Unrelated / not part of this project
 plc-fim-watchdog/
+plc-fim-watchdog-v2/
+*.zip
+analysis/
+
+# Local flashing helper (prebuilt binaries are machine-specific)
+flash/
+
+# Jammer firmware and raw RollJam sources — kept out of the public repo on purpose.
+# A functional RF jammer is a denial-of-service tool; build it locally for your own
+# shielded-bench research only, with authorization. See docs/SAFETY.md.
+firmware/rolljam_esp32/
+RollJam-315MHz.ino
+RollJam-433MHz.ino
