@@ -35,7 +35,7 @@ static const uint8_t CFG[][2] = {
 
 static SPISettings spiCfg(4000000, MSBFIRST, SPI_MODE0);
 
-static void sel(int cs)   { SPI.beginTransaction(spiCfg); digitalWrite(cs, LOW);  while (digitalRead(PIN_MISO)); }
+static void sel(int cs)   { SPI.beginTransaction(spiCfg); digitalWrite(cs, LOW);  uint32_t t0 = micros(); while (digitalRead(PIN_MISO)) if (micros() - t0 > 2000) break; }
 static void unsel(int cs) { digitalWrite(cs, HIGH); SPI.endTransaction(); }
 
 static void strobe(int cs, uint8_t s)            { sel(cs); SPI.transfer(s); unsel(cs); }
@@ -46,7 +46,7 @@ static void reset(int cs) {
   digitalWrite(cs, HIGH); delayMicroseconds(5);
   digitalWrite(cs, LOW);  delayMicroseconds(10);
   digitalWrite(cs, HIGH); delayMicroseconds(45);
-  sel(cs); SPI.transfer(SRES); while (digitalRead(PIN_MISO)); unsel(cs);
+  sel(cs); SPI.transfer(SRES); { uint32_t t0 = micros(); while (digitalRead(PIN_MISO)) if (micros() - t0 > 2000) break; } unsel(cs);
   delay(1);
 }
 
@@ -104,13 +104,20 @@ void setup() {
 }
 
 void loop() {
-  if (!ok1 && !ok2) { delay(2000); Serial.println("no radios - fix wiring and reflash"); return; }
   static uint32_t t = 0;
-  if (millis() - t > 500) {
-    t = millis();
-    char a[16] = "  --  ", b[16] = "  --  ";
-    if (ok1) snprintf(a, sizeof(a), "%4d", rssiDbm(CS1));
-    if (ok2) snprintf(b, sizeof(b), "%4d", rssiDbm(CS2));
-    Serial.printf("Radio1 %s dBm   |   Radio2 %s dBm\n", a, b);
+  if (millis() - t < 1000) return;
+  t = millis();
+
+  // Re-read VERSION live every second so you can wiggle wires and watch.
+  uint8_t v1 = rdStatus(CS1, VERSION);
+  uint8_t v2 = rdStatus(CS2, VERSION);
+  bool g1 = (v1 != 0x00 && v1 != 0xFF);
+  bool g2 = (v2 != 0x00 && v2 != 0xFF);
+
+  if (g1 && g2) {
+    Serial.printf("BOTH OK   Radio1 %d dBm | Radio2 %d dBm\n", rssiDbm(CS1), rssiDbm(CS2));
+  } else {
+    Serial.printf("Radio1(CS27)=0x%02X %-9s   Radio2(CS26)=0x%02X %-9s   [0x14=good, 0x00/0xFF=bad wiring]\n",
+                  v1, g1 ? "OK" : "NOT FOUND", v2, g2 ? "OK" : "NOT FOUND");
   }
 }
