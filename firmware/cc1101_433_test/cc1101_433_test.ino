@@ -41,7 +41,7 @@ static const int   HYST_DB     = 6;     // drop below (threshold - this) counts 
 
 static SPISettings spiCfg(4000000, MSBFIRST, SPI_MODE0);
 
-static void sel()   { SPI.beginTransaction(spiCfg); digitalWrite(PIN_CS, LOW);  while (digitalRead(PIN_MISO)); }
+static void sel()   { SPI.beginTransaction(spiCfg); digitalWrite(PIN_CS, LOW);  uint32_t t0 = micros(); while (digitalRead(PIN_MISO)) if (micros() - t0 > 2000) break; }
 static void unsel() { digitalWrite(PIN_CS, HIGH); SPI.endTransaction(); }
 
 static void strobe(uint8_t s)        { sel(); SPI.transfer(s); unsel(); }
@@ -53,7 +53,7 @@ static void reset() {
   digitalWrite(PIN_CS, HIGH); delayMicroseconds(5);
   digitalWrite(PIN_CS, LOW);  delayMicroseconds(10);
   digitalWrite(PIN_CS, HIGH); delayMicroseconds(45);
-  sel(); SPI.transfer(SRES); while (digitalRead(PIN_MISO)); unsel();
+  sel(); SPI.transfer(SRES); { uint32_t t0 = micros(); while (digitalRead(PIN_MISO)) if (micros() - t0 > 2000) break; } unsel();
   delay(1);
 }
 
@@ -71,6 +71,7 @@ static int rssiDbm() {
   return v - 74;
 }
 
+static bool gNoRadio  = false;
 static int gThreshold = -55;
 static int gFloor     = -70;
 static int winBuf[WIN];
@@ -96,6 +97,7 @@ void setup() {
   if (ver == 0x00 || ver == 0xFF) {
     Serial.println(">> NO RADIO FOUND. Check VCC=3V3, GND, and the SCK/MOSI/MISO/CS wires.");
     Serial.println(">> If VERSION is 0x00/0xFF, the most common fix is swapping MOSI (D13) and MISO (VN).");
+    gNoRadio = true;
     return;
   }
   Serial.println(">> Radio OK (VERSION is usually 0x14).");
@@ -120,6 +122,15 @@ void setup() {
 }
 
 void loop() {
+  if (gNoRadio) {                          // keep reporting so the console never looks blank
+    static uint32_t t = 0;
+    if (millis() - t > 1000) {
+      t = millis();
+      uint8_t v = rdStatus(VERSION);
+      Serial.printf("still no radio: VERSION = 0x%02X   [0x14 = good; if 0x00/0xFF swap MOSI(D13) & MISO(VN), check VCC=3V3 + GND]\n", v);
+    }
+    return;
+  }
   if (rdStatus(MARCSTATE) == 0) return;   // radio not initialised (no chip)
 
   static bool     active    = false;
